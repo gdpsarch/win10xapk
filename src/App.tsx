@@ -51,7 +51,7 @@ const LauncherWorkspace: React.FC = () => {
   const dimOpacity = Math.max(0, (100 - controlCenter.brightness) / 140);
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-slate-950">
+    <main className="relative w-screen h-dvh overflow-hidden bg-slate-950">
       <Desktop />
       <DesktopWidgets />
 

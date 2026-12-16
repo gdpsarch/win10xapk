@@ -204,7 +204,7 @@ export const Desktop: React.FC = () => {
       <div
         className={`relative z-10 ${
           settings.autoHideTaskbar ? 'h-full' : 'h-[calc(100%-76px)]'
-        } p-4 sm:p-6 pointer-events-none ${
+        } p-4 sm:p-6 safe-desktop-pad pointer-events-none ${
           isPhoneMode
             ? `grid grid-cols-3 sm:grid-cols-4 ${gridGapClass} content-start justify-items-center`
             : `flex flex-col flex-wrap content-start ${gridGapClass}`

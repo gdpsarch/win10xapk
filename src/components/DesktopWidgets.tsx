@@ -48,7 +48,8 @@ export const DesktopWidgets: React.FC = () => {
     <aside
       aria-label="Віджети робочого столу"
       onPointerDown={(e) => e.stopPropagation()}
-      className="hidden md:flex flex-col gap-3 fixed top-5 right-5 z-20 w-64 pointer-events-none"
+      style={{ right: 'max(1.25rem, env(safe-area-inset-right, 0px))' }}
+      className="hidden md:flex flex-col gap-3 fixed safe-top-offset z-20 w-64 pointer-events-none"
     >
       {/* Віджет годинника та подій */}
       {settings.showClockWidget && (

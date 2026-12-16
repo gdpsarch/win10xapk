@@ -88,7 +88,7 @@ export const Taskbar: React.FC = () => {
       <div
         onMouseLeave={() => setHoverRevealed(false)}
         className={`fixed left-0 right-0 z-[700] flex justify-center pointer-events-none transition-transform duration-200 ease-out ${
-          isFullWidth ? 'bottom-0 px-0' : 'bottom-2.5 px-2'
+          isFullWidth ? 'bottom-0 px-0' : 'safe-bottom-offset px-2'
         } ${isHiddenByAutoHide ? 'translate-y-[calc(100%+16px)]' : 'translate-y-0'}`}
       >
         <nav

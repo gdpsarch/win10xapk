@@ -104,6 +104,8 @@ export const SettingsApp: React.FC = () => {
     writeSettingsStatus,
     requestWriteSettingsPermission,
     checkWriteSettingsPermission,
+    defaultLauncherStatus,
+    requestDefaultLauncher,
     lockScreen,
     clearAppCache,
     exportConfigJson,
@@ -1312,6 +1314,22 @@ export const SettingsApp: React.FC = () => {
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                <span className="text-slate-500 dark:text-slate-400">Системний лаунчер (Home)</span>
+                <span
+                  className={`font-semibold ${
+                    defaultLauncherStatus.isDefault
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-blue-600 dark:text-blue-400'
+                  }`}
+                >
+                  {defaultLauncherStatus.supported
+                    ? defaultLauncherStatus.isDefault
+                      ? 'Активний за замовчуванням'
+                      : 'Потрібно обрати в ОС'
+                    : 'Реєструється в APK'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
                 <span className="text-slate-500 dark:text-slate-400">Дозвіл WRITE_SETTINGS</span>
                 <span
                   className={`font-semibold ${
@@ -1331,6 +1349,19 @@ export const SettingsApp: React.FC = () => {
               <div className="flex flex-wrap gap-2 pt-2">
                 <button
                   type="button"
+                  onClick={requestDefaultLauncher}
+                  style={{ backgroundColor: 'var(--accent-primary)' }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-white text-xs font-medium hover:brightness-110 active:scale-95 transition-all"
+                >
+                  <Smartphone size={14} />
+                  <span>
+                    {defaultLauncherStatus.isDefault
+                      ? 'Системний лаунчер активний'
+                      : 'Зробити системним лаунчером'}
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={async () => {
                     const granted = await checkWriteSettingsPermission();
                     if (granted) {
@@ -1339,8 +1370,7 @@ export const SettingsApp: React.FC = () => {
                       await requestWriteSettingsPermission();
                     }
                   }}
-                  style={{ backgroundColor: 'var(--accent-primary)' }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-white text-xs font-medium hover:brightness-110 transition-all"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium active:scale-95 transition-all"
                 >
                   <ShieldCheck size={14} />
                   <span>Перевірити / Запитати WRITE_SETTINGS</span>
@@ -1351,7 +1381,7 @@ export const SettingsApp: React.FC = () => {
                     await refreshAndroidApps();
                     showToast('Синхронізація пакетів', 'Список додатків оновлено');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium active:scale-95 transition-all"
                 >
                   <RefreshCw size={14} />
                   <span>Оновити пакети</span>
@@ -1359,7 +1389,7 @@ export const SettingsApp: React.FC = () => {
                 <button
                   type="button"
                   onClick={clearAppCache}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium active:scale-95 transition-all"
                 >
                   <Trash2 size={14} />
                   <span>Очистити кеш оглядача та даних</span>

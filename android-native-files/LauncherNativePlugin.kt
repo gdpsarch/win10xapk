@@ -2,6 +2,7 @@ package com.win10x.launcher.plugins
 
 import android.app.ActivityOptions
 import android.app.UiModeManager
+import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -19,13 +20,16 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Base64
+import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatDelegate
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.win10x.launcher.MainActivity
 import java.io.ByteArrayOutputStream
 
 @CapacitorPlugin(name = "LauncherNative")
@@ -161,6 +165,135 @@ class LauncherNativePlugin : Plugin() {
         } else {
             true
         }
+    }
+
+    private fun resolveCurrentHomePackage(): String {
+        return try {
+            val intent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+            }
+            val pm = context.packageManager
+            val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.resolveActivity(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            }
+            resolved?.activityInfo?.packageName ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun isDefaultHomeLauncher(): Boolean {
+        val currentPkg = resolveCurrentHomePackage()
+        if (currentPkg == context.packageName) return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager
+            if (roleManager != null && roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    @PluginMethod
+    fun getDefaultLauncherStatus(call: PluginCall) {
+        val canRequestRole = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager
+            roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) == true
+        } else {
+            false
+        }
+
+        call.resolve(JSObject().apply {
+            put("isDefault", isDefaultHomeLauncher())
+            put("currentHomePackage", resolveCurrentHomePackage())
+            put("packageName", context.packageName)
+            put("canRequestRole", canRequestRole)
+        })
+    }
+
+    @PluginMethod
+    fun requestDefaultLauncher(call: PluginCall) {
+        if (isDefaultHomeLauncher()) {
+            call.resolve(JSObject().apply {
+                put("isDefault", true)
+                put("openedSettings", false)
+            })
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager
+            if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                try {
+                    val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                    startActivityForResult(call, intent, "onDefaultLauncherResult")
+                    return
+                } catch (_: Exception) {
+                    // Переходимо до відкриття системних налаштувань Home App
+                }
+            }
+        }
+
+        openHomeSettingsFallback(call)
+    }
+
+    @ActivityCallback
+    private fun onDefaultLauncherResult(call: PluginCall, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+        val isDefault = isDefaultHomeLauncher()
+        if (!isDefault) {
+            // Деякі оболонки (MIUI/HyperOS) відхиляють RoleManager-діалог без прямого відкриття вибору лаунчера
+            openHomeSettingsFallback(call)
+            return
+        }
+        call.resolve(JSObject().apply {
+            put("isDefault", true)
+            put("openedSettings", false)
+        })
+    }
+
+    private fun openHomeSettingsFallback(call: PluginCall) {
+        try {
+            val homeIntent = Intent(Settings.ACTION_HOME_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(homeIntent)
+            call.resolve(JSObject().apply {
+                put("isDefault", isDefaultHomeLauncher())
+                put("openedSettings", true)
+            })
+        } catch (_: Exception) {
+            try {
+                val chooserIntent = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(Intent.createChooser(chooserIntent, "Оберіть системний лаунчер").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+                call.resolve(JSObject().apply {
+                    put("isDefault", isDefaultHomeLauncher())
+                    put("openedSettings", true)
+                })
+            } catch (e: Exception) {
+                call.reject("Не вдалося відкрити вибір системного лаунчера: ${e.localizedMessage}", e)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun setFullscreenMode(call: PluginCall) {
+        activity?.runOnUiThread {
+            (activity as? MainActivity)?.applyImmersiveFullscreen()
+        }
+        call.resolve(JSObject().apply {
+            put("applied", true)
+        })
     }
 
     @PluginMethod
@@ -379,6 +512,7 @@ class LauncherNativePlugin : Plugin() {
 
         resolveInfos
             .filter { it.activityInfo.packageName != ownPackage }
+            .distinctBy { it.activityInfo.packageName }
             .sortedBy { it.loadLabel(pm).toString().lowercase() }
             .forEach { info ->
                 val pkgName = info.activityInfo.packageName

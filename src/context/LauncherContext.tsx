@@ -179,6 +179,9 @@ interface LauncherContextValue {
   writeSettingsStatus: { supported: boolean; granted: boolean };
   checkWriteSettingsPermission: () => Promise<boolean>;
   requestWriteSettingsPermission: () => Promise<void>;
+  defaultLauncherStatus: { supported: boolean; isDefault: boolean; currentHomePackage?: string };
+  checkDefaultLauncherStatus: () => Promise<boolean>;
+  requestDefaultLauncher: () => Promise<void>;
   calendarEvents: CalendarEvent[];
   addCalendarEvent: (dateKey: string, title: string, time?: string) => void;
   deleteCalendarEvent: (id: string) => void;
@@ -284,6 +287,12 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     supported: boolean;
     granted: boolean;
   }>({ supported: false, granted: false });
+
+  const [defaultLauncherStatus, setDefaultLauncherStatus] = useState<{
+    supported: boolean;
+    isDefault: boolean;
+    currentHomePackage?: string;
+  }>({ supported: false, isDefault: false });
 
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() =>
     loadArrayFromStorage(STORAGE_KEYS.CALENDAR_EVENTS, DEFAULT_CALENDAR_EVENTS)
@@ -403,17 +412,34 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     settings.windowCornerRadius,
   ]);
 
-  // Sync native Android system state & WRITE_SETTINGS permission
+  // Sync native Android system state, WRITE_SETTINGS & Default Home Launcher role
   const checkWriteSettingsPermission = useCallback(async () => {
     const res = await AndroidBridge.checkWriteSettingsPermission();
     setWriteSettingsStatus({ supported: res.supported, granted: res.granted });
     return res.granted;
   }, []);
 
+  const checkDefaultLauncherStatus = useCallback(async () => {
+    const res = await AndroidBridge.getDefaultLauncherStatus();
+    setDefaultLauncherStatus({
+      supported: res.supported,
+      isDefault: res.isDefault,
+      currentHomePackage: res.currentHomePackage,
+    });
+    return res.isDefault;
+  }, []);
+
   useEffect(() => {
     const syncNativeHardware = async () => {
       const perm = await AndroidBridge.checkWriteSettingsPermission();
       setWriteSettingsStatus({ supported: perm.supported, granted: perm.granted });
+
+      const homeStatus = await AndroidBridge.getDefaultLauncherStatus();
+      setDefaultLauncherStatus({
+        supported: homeStatus.supported,
+        isDefault: homeStatus.isDefault,
+        currentHomePackage: homeStatus.currentHomePackage,
+      });
 
       const sysState = await AndroidBridge.getSystemState();
       if (sysState.supported) {
@@ -423,6 +449,8 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           volume: typeof sysState.volume === 'number' ? sysState.volume : prev.volume,
         }));
       }
+
+      AndroidBridge.setFullscreenMode();
     };
 
     syncNativeHardware();
@@ -430,15 +458,25 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
         checkWriteSettingsPermission();
+        checkDefaultLauncherStatus();
+        AndroidBridge.setFullscreenMode();
       }
     };
+    const handleNativeResume = () => {
+      checkWriteSettingsPermission();
+      checkDefaultLauncherStatus();
+      AndroidBridge.setFullscreenMode();
+    };
+
     window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('launcherResume', handleNativeResume);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     return () => {
       window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('launcherResume', handleNativeResume);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, [checkWriteSettingsPermission]);
+  }, [checkDefaultLauncherStatus, checkWriteSettingsPermission]);
 
   // Hydrate Notes from IndexedDB on mount
   useEffect(() => {
@@ -623,6 +661,16 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const res = await AndroidBridge.requestWriteSettingsPermission();
     setWriteSettingsStatus({ supported: res.supported, granted: res.granted });
     showToast('Системний дозвіл WRITE_SETTINGS', res.message, true);
+  }, [showToast]);
+
+  const requestDefaultLauncher = useCallback(async () => {
+    const res = await AndroidBridge.requestDefaultLauncher();
+    setDefaultLauncherStatus((prev) => ({
+      ...prev,
+      supported: res.supported,
+      isDefault: res.isDefault,
+    }));
+    showToast('Системний лаунчер Android', res.message, true);
   }, [showToast]);
 
   const refreshAndroidApps = useCallback(async () => {
@@ -1275,6 +1323,64 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     windows,
   ]);
 
+  // Android hardware/gesture Back and Home button handling as a system Launcher
+  useEffect(() => {
+    const handleNativeBack = () => {
+      if (isLocked) return;
+      if (altTabOpen) {
+        setAltTabOpen(false);
+      } else if (isTaskViewOpen) {
+        setIsTaskViewOpen(false);
+      } else if (contextMenu.isOpen) {
+        closeContextMenu();
+      } else if (isCalendarOpen) {
+        setIsCalendarOpen(false);
+      } else if (isControlCenterOpen) {
+        setIsControlCenterOpen(false);
+      } else if (isStartOpen) {
+        setIsStartOpen(false);
+      } else if (isKeyboardOpen) {
+        setIsKeyboardOpen(false);
+      } else if (activeWindowId) {
+        const activeWin = windows.find((w) => w.id === activeWindowId && !w.isMinimized);
+        if (activeWin) {
+          minimizeWindow(activeWin.id);
+        }
+      }
+    };
+
+    const handleNativeHome = () => {
+      if (isLocked) return;
+      setAltTabOpen(false);
+      setIsTaskViewOpen(false);
+      setIsCalendarOpen(false);
+      setIsControlCenterOpen(false);
+      setIsStartOpen(false);
+      setIsKeyboardOpen(false);
+      closeContextMenu();
+    };
+
+    window.addEventListener('launcherBackPressed', handleNativeBack);
+    window.addEventListener('launcherHomePressed', handleNativeHome);
+    return () => {
+      window.removeEventListener('launcherBackPressed', handleNativeBack);
+      window.removeEventListener('launcherHomePressed', handleNativeHome);
+    };
+  }, [
+    activeWindowId,
+    altTabOpen,
+    closeContextMenu,
+    contextMenu.isOpen,
+    isCalendarOpen,
+    isControlCenterOpen,
+    isKeyboardOpen,
+    isLocked,
+    isStartOpen,
+    isTaskViewOpen,
+    minimizeWindow,
+    windows,
+  ]);
+
   const value: LauncherContextValue = {
     viewportWidth,
     viewportHeight,
@@ -1289,6 +1395,9 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     writeSettingsStatus,
     checkWriteSettingsPermission,
     requestWriteSettingsPermission,
+    defaultLauncherStatus,
+    checkDefaultLauncherStatus,
+    requestDefaultLauncher,
     calendarEvents,
     addCalendarEvent,
     deleteCalendarEvent,

@@ -20,6 +20,19 @@ export interface LauncherNativePluginInterface {
     granted: boolean;
     openedSettings?: boolean;
   }>;
+  getDefaultLauncherStatus?: () => Promise<{
+    isDefault: boolean;
+    currentHomePackage?: string;
+    packageName?: string;
+    canRequestRole?: boolean;
+  }>;
+  requestDefaultLauncher?: () => Promise<{
+    isDefault: boolean;
+    openedSettings?: boolean;
+  }>;
+  setFullscreenMode?: () => Promise<{
+    applied: boolean;
+  }>;
   getSystemState?: () => Promise<{
     canWriteSettings: boolean;
     brightness: number;
@@ -207,6 +220,77 @@ class AndroidBridgeService {
         openedSettings: false,
         message: err instanceof Error ? err.message : 'Помилка запиту дозволу WRITE_SETTINGS.',
       };
+    }
+  }
+
+  public async getDefaultLauncherStatus(): Promise<{
+    supported: boolean;
+    isDefault: boolean;
+    currentHomePackage?: string;
+  }> {
+    const plugin = this.getPlugin();
+    if (!plugin?.getDefaultLauncherStatus) {
+      return { supported: false, isDefault: false };
+    }
+    try {
+      const res = await plugin.getDefaultLauncherStatus();
+      return {
+        supported: true,
+        isDefault: Boolean(res?.isDefault),
+        currentHomePackage: res?.currentHomePackage,
+      };
+    } catch {
+      return { supported: true, isDefault: false };
+    }
+  }
+
+  public async requestDefaultLauncher(): Promise<{
+    supported: boolean;
+    isDefault: boolean;
+    openedSettings: boolean;
+    message: string;
+  }> {
+    const plugin = this.getPlugin();
+    if (!plugin?.requestDefaultLauncher) {
+      return {
+        supported: false,
+        isDefault: false,
+        openedSettings: false,
+        message: 'Вибір системного лаунчера доступний у встановленому Android APK.',
+      };
+    }
+    try {
+      const res = await plugin.requestDefaultLauncher();
+      const isDefault = Boolean(res?.isDefault);
+      const openedSettings = Boolean(res?.openedSettings);
+      return {
+        supported: true,
+        isDefault,
+        openedSettings,
+        message: isDefault
+          ? 'Win10X Launcher встановлено системним лаунчером за замовчуванням.'
+          : openedSettings
+          ? 'Оберіть Win10X Launcher у системному списку додатків головного екрана.'
+          : 'Запит на встановлення системного лаунчера скасовано.',
+      };
+    } catch (err) {
+      return {
+        supported: true,
+        isDefault: false,
+        openedSettings: false,
+        message: err instanceof Error ? err.message : 'Помилка вибору системного лаунчера.',
+      };
+    }
+  }
+
+  public async setFullscreenMode(): Promise<boolean> {
+    const plugin = this.getPlugin();
+    if (!plugin?.setFullscreenMode) return false;
+    try {
+      const res = await plugin.setFullscreenMode();
+      return Boolean(res?.applied);
+    } catch {
+      return false;
     }
   }
 

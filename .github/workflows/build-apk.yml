@@ -79,6 +79,11 @@ jobs:
             cp -f "android-native-files/LauncherNativePlugin.kt" "$PLUGINS_DIR/LauncherNativePlugin.kt"
           fi
 
+          if [ -f "android-native-files/styles.xml" ]; then
+            mkdir -p "$APP_MAIN_DIR/res/values"
+            cp -f "android-native-files/styles.xml" "$APP_MAIN_DIR/res/values/styles.xml"
+          fi
+
           if [ -d "android-native-files/res" ]; then
             mkdir -p "$APP_MAIN_DIR/res"
             cp -rf android-native-files/res/* "$APP_MAIN_DIR/res/"

@@ -8,6 +8,7 @@ import {
   Moon,
   RefreshCw,
   ShieldAlert,
+  Smartphone,
   Sun,
   Volume2,
   VolumeX,
@@ -25,6 +26,8 @@ export const ControlCenterFlyout: React.FC = () => {
     updateControlCenter,
     writeSettingsStatus,
     requestWriteSettingsPermission,
+    defaultLauncherStatus,
+    requestDefaultLauncher,
     settings,
     updateSettings,
     batteryStatus,
@@ -150,6 +153,23 @@ export const ControlCenterFlyout: React.FC = () => {
               : 'Швидкі параметри'}
           </span>
         </div>
+
+        {/* Пропозиція встановити як системний лаунчер Android */}
+        {defaultLauncherStatus.supported && !defaultLauncherStatus.isDefault && (
+          <button
+            type="button"
+            onClick={requestDefaultLauncher}
+            className="w-full flex items-center gap-2.5 p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-300/80 dark:border-blue-700/70 text-left text-xs text-blue-900 dark:text-blue-200 hover:bg-blue-100/80 dark:hover:bg-blue-900/60 active:scale-95 transition-all shrink-0"
+          >
+            <Smartphone size={16} className="text-blue-600 dark:text-blue-400 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold">Зробити системним лаунчером</div>
+              <div className="text-[10px] opacity-85">
+                Встановити Win10X головним екраном Android за замовчуванням
+              </div>
+            </div>
+          </button>
+        )}
 
         {/* Попередження про дозвіл WRITE_SETTINGS у нативному APK */}
         {writeSettingsStatus.supported && !writeSettingsStatus.granted && (
