@@ -1,0 +1,6 @@
+{
+  "name": "Win10X Android Launcher",
+  "description": "Веб-прототип Android-лаунчера в стилі Windows 10X із плаваючими вікнами на Pointer Events, кастомною клавіатурою та архітектурним мостом AndroidBridge для Capacitor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
