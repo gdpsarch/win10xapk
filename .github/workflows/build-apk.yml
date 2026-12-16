@@ -1,0 +1,104 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    name: Build Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Install npm dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Verify esbuild version is 0.28.0
+        run: |
+          ESBUILD_VERSION=$(node -e "console.log(require('./node_modules/esbuild/package.json').version)")
+          echo "Detected esbuild version: $ESBUILD_VERSION"
+          if [ "$ESBUILD_VERSION" != "0.28.0" ]; then
+            echo "Error: expected esbuild 0.28.0, found $ESBUILD_VERSION"
+            exit 1
+          fi
+
+      - name: Build web frontend
+        run: npm run build
+
+      - name: Initialize & sync Capacitor Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Copy native files from android-native-files/
+        run: |
+          APP_MAIN_DIR="android/app/src/main"
+          PKG_DIR="$APP_MAIN_DIR/java/com/win10x/launcher"
+          PLUGINS_DIR="$PKG_DIR/plugins"
+
+          mkdir -p "$PKG_DIR" "$PLUGINS_DIR"
+
+          if [ -f "android-native-files/AndroidManifest.xml" ]; then
+            cp -f "android-native-files/AndroidManifest.xml" "$APP_MAIN_DIR/AndroidManifest.xml"
+          fi
+
+          if [ -f "android-native-files/MainActivity.java" ]; then
+            cp -f "android-native-files/MainActivity.java" "$PKG_DIR/MainActivity.java"
+          fi
+
+          if [ -f "android-native-files/LauncherNativePlugin.kt" ]; then
+            cp -f "android-native-files/LauncherNativePlugin.kt" "$PLUGINS_DIR/LauncherNativePlugin.kt"
+          fi
+
+          if [ -d "android-native-files/res" ]; then
+            mkdir -p "$APP_MAIN_DIR/res"
+            cp -rf android-native-files/res/* "$APP_MAIN_DIR/res/"
+          fi
+
+          if [ -d "android-native-files/xml" ]; then
+            mkdir -p "$APP_MAIN_DIR/res/xml"
+            cp -rf android-native-files/xml/* "$APP_MAIN_DIR/res/xml/"
+          fi
+
+      - name: Build Android Debug APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Debug APK to Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: win10x-launcher-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
