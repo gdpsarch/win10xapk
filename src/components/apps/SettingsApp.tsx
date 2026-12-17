@@ -106,6 +106,7 @@ export const SettingsApp: React.FC = () => {
     checkWriteSettingsPermission,
     defaultLauncherStatus,
     requestDefaultLauncher,
+    openAndroidSettings,
     lockScreen,
     clearAppCache,
     exportConfigJson,
@@ -1349,14 +1350,22 @@ export const SettingsApp: React.FC = () => {
               <div className="flex flex-wrap gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={requestDefaultLauncher}
+                  onClick={() => openAndroidSettings('main')}
                   style={{ backgroundColor: 'var(--accent-primary)' }}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-white text-xs font-medium hover:brightness-110 active:scale-95 transition-all"
+                >
+                  <Cpu size={14} />
+                  <span>Відкрити налаштування Android</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => requestDefaultLauncher(defaultLauncherStatus.isDefault)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium active:scale-95 transition-all"
                 >
                   <Smartphone size={14} />
                   <span>
                     {defaultLauncherStatus.isDefault
-                      ? 'Системний лаунчер активний'
+                      ? 'Змінити / вимкнути системний лаунчер'
                       : 'Зробити системним лаунчером'}
                   </span>
                 </button>
@@ -1394,6 +1403,30 @@ export const SettingsApp: React.FC = () => {
                   <Trash2 size={14} />
                   <span>Очистити кеш оглядача та даних</span>
                 </button>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                  Швидкі розділи системних налаштувань Android:
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'home' as const, label: 'Головний екран (Home)' },
+                    { id: 'apps' as const, label: 'Додатки' },
+                    { id: 'wifi' as const, label: 'Wi-Fi' },
+                    { id: 'display' as const, label: 'Екран' },
+                    { id: 'battery' as const, label: 'Батарея' },
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => openAndroidSettings(item.id)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-medium active:scale-95 transition-all"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 

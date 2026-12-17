@@ -181,7 +181,10 @@ interface LauncherContextValue {
   requestWriteSettingsPermission: () => Promise<void>;
   defaultLauncherStatus: { supported: boolean; isDefault: boolean; currentHomePackage?: string };
   checkDefaultLauncherStatus: () => Promise<boolean>;
-  requestDefaultLauncher: () => Promise<void>;
+  requestDefaultLauncher: (forceSettings?: boolean) => Promise<void>;
+  openAndroidSettings: (
+    section?: 'main' | 'home' | 'apps' | 'wifi' | 'bluetooth' | 'display' | 'sound' | 'battery'
+  ) => Promise<void>;
   calendarEvents: CalendarEvent[];
   addCalendarEvent: (dateKey: string, title: string, time?: string) => void;
   deleteCalendarEvent: (id: string) => void;
@@ -663,15 +666,43 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     showToast('Системний дозвіл WRITE_SETTINGS', res.message, true);
   }, [showToast]);
 
-  const requestDefaultLauncher = useCallback(async () => {
-    const res = await AndroidBridge.requestDefaultLauncher();
-    setDefaultLauncherStatus((prev) => ({
-      ...prev,
-      supported: res.supported,
-      isDefault: res.isDefault,
-    }));
-    showToast('Системний лаунчер Android', res.message, true);
-  }, [showToast]);
+  const requestDefaultLauncher = useCallback(
+    async (forceSettings = false) => {
+      const res = await AndroidBridge.requestDefaultLauncher(forceSettings);
+      setDefaultLauncherStatus((prev) => ({
+        ...prev,
+        supported: res.supported,
+        isDefault: res.isDefault,
+      }));
+      showToast('Системний лаунчер Android', res.message, true);
+    },
+    [showToast]
+  );
+
+  const openAndroidSettings = useCallback(
+    async (
+      section:
+        | 'main'
+        | 'home'
+        | 'apps'
+        | 'wifi'
+        | 'bluetooth'
+        | 'display'
+        | 'sound'
+        | 'battery' = 'main'
+    ) => {
+      setIsStartOpen(false);
+      setIsCalendarOpen(false);
+      setIsControlCenterOpen(false);
+      setIsTaskViewOpen(false);
+      setContextMenu((prev) => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+      const res = await AndroidBridge.openAndroidSettings(section);
+      if (!res.opened) {
+        showToast('Налаштування Android', res.message, true);
+      }
+    },
+    [showToast]
+  );
 
   const refreshAndroidApps = useCallback(async () => {
     const res = await AndroidBridge.getInstalledApps();
@@ -1398,6 +1429,7 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     defaultLauncherStatus,
     checkDefaultLauncherStatus,
     requestDefaultLauncher,
+    openAndroidSettings,
     calendarEvents,
     addCalendarEvent,
     deleteCalendarEvent,

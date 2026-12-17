@@ -7,6 +7,7 @@ import {
   Layers,
   Moon,
   RefreshCw,
+  Settings,
   ShieldAlert,
   Smartphone,
   Sun,
@@ -28,6 +29,7 @@ export const ControlCenterFlyout: React.FC = () => {
     requestWriteSettingsPermission,
     defaultLauncherStatus,
     requestDefaultLauncher,
+    openAndroidSettings,
     settings,
     updateSettings,
     batteryStatus,
@@ -143,22 +145,35 @@ export const ControlCenterFlyout: React.FC = () => {
             : 'opacity-0 translate-y-4 scale-[0.97] pointer-events-none'
         } ${isPhoneMode ? 'max-w-full' : ''}`}
       >
-        <div className="flex items-center justify-between shrink-0">
+        <div className="flex items-center justify-between gap-2 shrink-0">
           <h2 className="text-sm font-semibold">Панель керування</h2>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
-            {writeSettingsStatus.supported
-              ? writeSettingsStatus.granted
-                ? 'Системне керування'
-                : 'Потрібен дозвіл ОС'
-              : 'Швидкі параметри'}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => openAndroidSettings('main')}
+              title="Системні налаштування Android"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 active:scale-95 transition-all"
+            >
+              <Settings size={12} />
+              <span>Android</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => requestDefaultLauncher(true)}
+              title="Змінити системний лаунчер Android"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 active:scale-95 transition-all"
+            >
+              <Smartphone size={12} />
+              <span>Лаунчер</span>
+            </button>
+          </div>
         </div>
 
         {/* Пропозиція встановити як системний лаунчер Android */}
         {defaultLauncherStatus.supported && !defaultLauncherStatus.isDefault && (
           <button
             type="button"
-            onClick={requestDefaultLauncher}
+            onClick={() => requestDefaultLauncher(false)}
             className="w-full flex items-center gap-2.5 p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-300/80 dark:border-blue-700/70 text-left text-xs text-blue-900 dark:text-blue-200 hover:bg-blue-100/80 dark:hover:bg-blue-900/60 active:scale-95 transition-all shrink-0"
           >
             <Smartphone size={16} className="text-blue-600 dark:text-blue-400 shrink-0" />

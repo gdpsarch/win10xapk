@@ -20,6 +20,8 @@ export const TerminalApp: React.FC = () => {
     settings,
     updateSettings,
     openSystemApp,
+    openAndroidSettings,
+    requestDefaultLauncher,
     setIsKeyboardOpen,
     isKeyboardOpen,
   } = useLauncher();
@@ -78,6 +80,8 @@ export const TerminalApp: React.FC = () => {
               '  windows         — активні вікна, розміри та z-index',
               '  closeall        — закрити всі відкриті вікна',
               '  open <назва>    — відкрити browser | notes | settings',
+              '  android [розділ] — налаштування Android (main|home|apps|wifi|display)',
+              '  home            — системний вибір лаунчера (перемкнути оболонку)',
               '  theme [light|dark|<id_шпалер>] — перемкнути тему або шпалери',
               '  lock            — активувати екран блокування',
               '  bridge          — статус window.Capacitor.Plugins.LauncherNative',
@@ -186,6 +190,30 @@ export const TerminalApp: React.FC = () => {
         ]);
         break;
       }
+
+      case 'android': {
+        const validSections = new Set([
+          'main',
+          'home',
+          'apps',
+          'wifi',
+          'bluetooth',
+          'display',
+          'sound',
+          'battery',
+        ]);
+        const target = validSections.has(arg)
+          ? (arg as 'main' | 'home' | 'apps' | 'wifi' | 'bluetooth' | 'display' | 'sound' | 'battery')
+          : 'main';
+        openAndroidSettings(target);
+        appendLines([{ type: 'out', text: `Запит відкриття налаштувань Android (${target})...` }]);
+        break;
+      }
+
+      case 'home':
+        requestDefaultLauncher(true);
+        appendLines([{ type: 'out', text: 'Запит системного вибору лаунчера (Home)...' }]);
+        break;
 
       case 'clear':
         setLines([]);

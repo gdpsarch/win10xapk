@@ -21,6 +21,8 @@ export const Desktop: React.FC = () => {
     androidApps,
     openSystemApp,
     launchAndroidApp,
+    openAndroidSettings,
+    requestDefaultLauncher,
     contextMenu,
     openContextMenu,
     closeContextMenu,
@@ -104,7 +106,14 @@ export const Desktop: React.FC = () => {
       iconBase64: undefined as string | undefined,
       onOpen: () => openSystemApp(sys.appType),
     })),
-    ...uniqueAndroidApps.slice(0, 6).map((app) => ({
+    {
+      id: 'android-system-settings',
+      label: 'Налаштування Android',
+      iconKey: 'android-settings' as const,
+      iconBase64: undefined as string | undefined,
+      onOpen: () => openAndroidSettings('main'),
+    },
+    ...uniqueAndroidApps.slice(0, 5).map((app) => ({
       id: app.id,
       label: app.name,
       iconKey: app.iconKey,
@@ -319,7 +328,28 @@ export const Desktop: React.FC = () => {
             className="w-full flex items-center gap-3 px-3.5 py-2 text-sm text-left hover:bg-slate-900/5 dark:hover:bg-white/10 transition-all active:scale-[0.98]"
           >
             <Settings size={16} className="text-slate-600 dark:text-slate-300 shrink-0" />
-            <span>Налаштування</span>
+            <span>Налаштування лаунчера</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => openAndroidSettings('main')}
+            className="w-full flex items-center gap-3 px-3.5 py-2 text-sm text-left hover:bg-slate-900/5 dark:hover:bg-white/10 transition-all active:scale-[0.98]"
+          >
+            <Settings size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>Налаштування Android</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              closeContextMenu();
+              requestDefaultLauncher(true);
+            }}
+            className="w-full flex items-center gap-3 px-3.5 py-2 text-sm text-left hover:bg-slate-900/5 dark:hover:bg-white/10 transition-all active:scale-[0.98]"
+          >
+            <LayoutGrid size={16} className="text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>Змінити лаунчер (Home)</span>
           </button>
           <button
             type="button"

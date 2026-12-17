@@ -26,9 +26,16 @@ export interface LauncherNativePluginInterface {
     packageName?: string;
     canRequestRole?: boolean;
   }>;
-  requestDefaultLauncher?: () => Promise<{
+  requestDefaultLauncher?: (options?: { forceSettings?: boolean }) => Promise<{
     isDefault: boolean;
     openedSettings?: boolean;
+  }>;
+  openAndroidSettings?: (options?: {
+    section?: 'main' | 'home' | 'apps' | 'wifi' | 'bluetooth' | 'display' | 'sound' | 'battery';
+  }) => Promise<{
+    opened: boolean;
+    section?: string;
+    action?: string;
   }>;
   setFullscreenMode?: () => Promise<{
     applied: boolean;
@@ -244,7 +251,7 @@ class AndroidBridgeService {
     }
   }
 
-  public async requestDefaultLauncher(): Promise<{
+  public async requestDefaultLauncher(forceSettings = false): Promise<{
     supported: boolean;
     isDefault: boolean;
     openedSettings: boolean;
@@ -260,17 +267,17 @@ class AndroidBridgeService {
       };
     }
     try {
-      const res = await plugin.requestDefaultLauncher();
+      const res = await plugin.requestDefaultLauncher({ forceSettings });
       const isDefault = Boolean(res?.isDefault);
       const openedSettings = Boolean(res?.openedSettings);
       return {
         supported: true,
         isDefault,
         openedSettings,
-        message: isDefault
+        message: openedSettings
+          ? 'Відкрито системний вибір лаунчера Android (Головний екран).'
+          : isDefault
           ? 'Win10X Launcher встановлено системним лаунчером за замовчуванням.'
-          : openedSettings
-          ? 'Оберіть Win10X Launcher у системному списку додатків головного екрана.'
           : 'Запит на встановлення системного лаунчера скасовано.',
       };
     } catch (err) {
@@ -279,6 +286,40 @@ class AndroidBridgeService {
         isDefault: false,
         openedSettings: false,
         message: err instanceof Error ? err.message : 'Помилка вибору системного лаунчера.',
+      };
+    }
+  }
+
+  public async openAndroidSettings(
+    section: 'main' | 'home' | 'apps' | 'wifi' | 'bluetooth' | 'display' | 'sound' | 'battery' = 'main'
+  ): Promise<{
+    supported: boolean;
+    opened: boolean;
+    message: string;
+  }> {
+    const plugin = this.getPlugin();
+    if (!plugin?.openAndroidSettings) {
+      return {
+        supported: false,
+        opened: false,
+        message: 'Налаштування Android відкриваються нативно всередині зібраного APK.',
+      };
+    }
+    try {
+      const res = await plugin.openAndroidSettings({ section });
+      return {
+        supported: true,
+        opened: Boolean(res?.opened),
+        message: 'Відкрито системні налаштування Android.',
+      };
+    } catch (err) {
+      return {
+        supported: true,
+        opened: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Не вдалося відкрити системні налаштування Android.',
       };
     }
   }

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, Lock, Search, Smartphone, User } from 'lucide-react';
+import { ChevronRight, Lock, Search, Settings, Smartphone, User } from 'lucide-react';
 import { SYSTEM_APPS } from '../data/presets';
 import { useLauncher } from '../context/LauncherContext';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
@@ -13,6 +13,7 @@ export const StartMenu: React.FC = () => {
     appsSource,
     openSystemApp,
     launchAndroidApp,
+    openAndroidSettings,
     lockScreen,
     isPhoneMode,
     settings,
@@ -41,6 +42,15 @@ export const StartMenu: React.FC = () => {
       isSystem: true as const,
       onLaunch: () => openSystemApp(s.appType),
     }));
+    const androidSettingsShortcut = {
+      id: 'android-system-settings',
+      name: 'Налаштування Android',
+      subtitle: 'Системні параметри ОС, Wi-Fi, Додатки, Лаунчер',
+      iconKey: 'android-settings' as const,
+      iconBase64: undefined as string | undefined,
+      isSystem: true as const,
+      onLaunch: () => openAndroidSettings('main'),
+    };
     const systemTitles = new Set(SYSTEM_APPS.map((s) => s.title.toLowerCase()));
     const droid = androidApps
       .filter((a) => !a.builtinFallback && !systemTitles.has(a.name.toLowerCase()))
@@ -53,8 +63,8 @@ export const StartMenu: React.FC = () => {
         isSystem: false as const,
         onLaunch: () => launchAndroidApp(a),
       }));
-    return [...sys, ...droid];
-  }, [androidApps, launchAndroidApp, openSystemApp]);
+    return [...sys, androidSettingsShortcut, ...droid];
+  }, [androidApps, launchAndroidApp, openAndroidSettings, openSystemApp]);
 
   const filteredItems = useMemo(() => {
     if (!normalizedQuery) return allItems;
@@ -264,14 +274,25 @@ export const StartMenu: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={lockScreen}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold shadow-2xs transition-all whitespace-nowrap min-h-[40px]"
-          >
-            <Lock size={14} className="text-slate-600 dark:text-slate-300" />
-            <span>Заблокувати</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              title="Системні налаштування Android"
+              onClick={() => openAndroidSettings('main')}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold shadow-2xs transition-all whitespace-nowrap min-h-[40px]"
+            >
+              <Settings size={14} className="text-emerald-600 dark:text-emerald-400" />
+              <span>Android</span>
+            </button>
+            <button
+              type="button"
+              onClick={lockScreen}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold shadow-2xs transition-all whitespace-nowrap min-h-[40px]"
+            >
+              <Lock size={14} className="text-slate-600 dark:text-slate-300" />
+              <span>Заблокувати</span>
+            </button>
+          </div>
         </div>
       </section>
     </div>

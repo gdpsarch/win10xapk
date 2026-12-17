@@ -219,11 +219,9 @@ class LauncherNativePlugin : Plugin() {
 
     @PluginMethod
     fun requestDefaultLauncher(call: PluginCall) {
-        if (isDefaultHomeLauncher()) {
-            call.resolve(JSObject().apply {
-                put("isDefault", true)
-                put("openedSettings", false)
-            })
+        val forceSettings = call.getBoolean("forceSettings", false) ?: false
+        if (isDefaultHomeLauncher() || forceSettings) {
+            openHomeSettingsFallback(call)
             return
         }
 
@@ -258,32 +256,83 @@ class LauncherNativePlugin : Plugin() {
     }
 
     private fun openHomeSettingsFallback(call: PluginCall) {
-        try {
-            val homeIntent = Intent(Settings.ACTION_HOME_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(homeIntent)
-            call.resolve(JSObject().apply {
-                put("isDefault", isDefaultHomeLauncher())
-                put("openedSettings", true)
-            })
-        } catch (_: Exception) {
+        val actionsToTry = listOf(
+            Settings.ACTION_HOME_SETTINGS,
+            Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
+            Settings.ACTION_SETTINGS
+        )
+
+        for (action in actionsToTry) {
             try {
-                val chooserIntent = Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_HOME)
+                val intent = Intent(action).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(Intent.createChooser(chooserIntent, "Оберіть системний лаунчер").apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                })
+                context.startActivity(intent)
                 call.resolve(JSObject().apply {
                     put("isDefault", isDefaultHomeLauncher())
                     put("openedSettings", true)
                 })
-            } catch (e: Exception) {
-                call.reject("Не вдалося відкрити вибір системного лаунчера: ${e.localizedMessage}", e)
+                return
+            } catch (_: Exception) {
+                // Спробувати наступний системний екран
             }
         }
+
+        try {
+            val chooserIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(Intent.createChooser(chooserIntent, "Оберіть системний лаунчер").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            call.resolve(JSObject().apply {
+                put("isDefault", isDefaultHomeLauncher())
+                put("openedSettings", true)
+            })
+        } catch (e: Exception) {
+            call.reject("Не вдалося відкрити вибір системного лаунчера: ${e.localizedMessage}", e)
+        }
+    }
+
+    @PluginMethod
+    fun openAndroidSettings(call: PluginCall) {
+        val section = call.getString("section") ?: "main"
+        val primaryAction = when (section) {
+            "home" -> Settings.ACTION_HOME_SETTINGS
+            "apps" -> Settings.ACTION_APPLICATION_SETTINGS
+            "wifi" -> Settings.ACTION_WIFI_SETTINGS
+            "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+            "display" -> Settings.ACTION_DISPLAY_SETTINGS
+            "sound" -> Settings.ACTION_SOUND_SETTINGS
+            "battery" -> Intent.ACTION_POWER_USAGE_SUMMARY
+            else -> Settings.ACTION_SETTINGS
+        }
+
+        val candidates = if (primaryAction == Settings.ACTION_SETTINGS) {
+            listOf(Settings.ACTION_SETTINGS)
+        } else {
+            listOf(primaryAction, Settings.ACTION_SETTINGS)
+        }
+
+        for (action in candidates) {
+            try {
+                val intent = Intent(action).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                call.resolve(JSObject().apply {
+                    put("opened", true)
+                    put("section", section)
+                    put("action", action)
+                })
+                return
+            } catch (_: Exception) {
+                // Спробувати загальні налаштування Android
+            }
+        }
+
+        call.reject("Не вдалося відкрити системні налаштування Android")
     }
 
     @PluginMethod
